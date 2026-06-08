@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: revenue_by_category
+    description: >
+      Revenue, items sold, orders, and average spend per category per ingestion
+      date. Grain: one row per (category, logical_date).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: category
+        data_type: varchar
+        data_tests: [not_null]
+      - name: total_revenue
+        data_type: double
+        data_tests: [not_null]
+      - name: total_items_sold
+        data_type: bigint
+      - name: num_orders
+        data_type: bigint
+      - name: avg_category_spend_per_order
+        data_type: double
+      - name: logical_date
+        data_type: varchar
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [category, logical_date]
+
+  - name: product_performance
+    description: >
+      Units sold, revenue, and distinct customers per product per ingestion
+      date. Grain: one row per (product_id, logical_date).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: product_id
+        data_type: integer
+        data_tests: [not_null]
+      - name: title
+        data_type: varchar
+      - name: category
+        data_type: varchar
+      - name: price
+        data_type: double
+      - name: total_units_sold
+        data_type: bigint
+      - name: total_revenue
+        data_type: double
+      - name: distinct_customers
+        data_type: bigint
+      - name: num_orders
+        data_type: bigint
+      - name: logical_date
+        data_type: varchar
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [product_id, logical_date]
+
+  - name: customer_summary
+    description: >
+      Per-customer spend, order count, and first/last order per ingestion date.
+      Grain: one row per (user_id, logical_date).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: user_id
+        data_type: integer
+        data_tests: [not_null]
+      - name: first_name
+        data_type: varchar
+      - name: last_name
+        data_type: varchar
+      - name: email
+        data_type: varchar
+      - name: address_city
+        data_type: varchar
+      - name: num_orders
+        data_type: bigint
+      - name: total_items_purchased
+        data_type: bigint
+      - name: total_spend
+        data_type: double
+        data_tests: [not_null]
+      - name: first_order_date
+        data_type: timestamp
+      - name: last_order_date
+        data_type: timestamp
+      - name: logical_date
+        data_type: varchar
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [user_id, logical_date]

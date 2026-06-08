@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: int_order_line_items
+    description: >
+      Denormalized cart line items enriched with PIT-correct product and user
+      context. Foundation for all marts. Grain: one row per (cart_id,
+      product_id, logical_date). Materialized as a table — computed once and
+      referenced by every mart.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: cart_id
+        data_type: integer
+        data_tests: [not_null]
+      - name: user_id
+        data_type: integer
+        data_tests: [not_null]
+      - name: order_date
+        data_type: timestamp
+      - name: product_id
+        data_type: integer
+        data_tests: [not_null]
+      - name: quantity
+        data_type: integer
+        data_tests: [not_null]
+      - name: price
+        description: Product price current on logical_date (from products).
+        data_type: double
+        data_tests: [not_null]
+      - name: category
+        data_type: varchar
+        data_tests: [not_null]
+      - name: title
+        data_type: varchar
+      - name: first_name
+        data_type: varchar
+      - name: last_name
+        data_type: varchar
+      - name: email
+        description: User email current on logical_date (from users).
+        data_type: varchar
+        data_tests: [not_null]
+      - name: address_city
+        data_type: varchar
+      - name: line_item_revenue
+        description: quantity * price, rounded to 2 decimals.
+        data_type: double
+        data_tests: [not_null]
+      - name: logical_date
+        description: Ingestion-date partition key.
+        data_type: varchar
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cart_id, product_id, logical_date]
+      # Guards the PIT inner join. products/users are unique per
+      # (id, logical_date), so each cart line matches at most one of each and
+      # this model can only LOSE rows relative to cart_items — never fan out.
+      # Equal row counts therefore prove no line item was silently dropped by a
+      # missing same-date product or user; a drop fails the build loudly.
+      - dbt_utils.equal_rowcount:
+          compare_model: ref('stg_fakestore__cart_items')

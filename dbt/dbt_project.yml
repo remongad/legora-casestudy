@@ -1,0 +1,30 @@
+name: 'legora'
+version: '1.0.0'
+config-version: 2
+
+profile: 'legora'
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  legora:
+    # Silver: 1:1 cleaned, typed, renamed source models. Views — cheap, always
+    # reflect the latest raw load. Contracts enforced (see _staging__models.yml).
+    staging:
+      +materialized: table
+      +schema: staging
+    # Reusable PIT enrichment join. Materialized as a table so the join is
+    # computed ONCE and read by all marts, instead of being re-inlined and
+    # recomputed inside each mart (the cost of ephemeral with >1 consumer).
+    intermediate:
+      +materialized: table
+      +schema: intermediate
+    # Gold: analytics-facing tables. Materialized so BI/Hex reads are fast.
+    marts:
+      +materialized: table
+      +schema: marts

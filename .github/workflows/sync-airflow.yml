@@ -1,0 +1,78 @@
+name: Sync to Airflow
+
+# Deploys changes in the two source-controlled, bind-mounted directories
+# (dags/ and dbt/) into the Airflow environment. logs/, data/ and plugins/ are
+# runtime mounts and are never deployed from CI.
+#
+# Scope (deliberate): sync/deploy only. The validation gates (sqlfluff, dbt
+# parse/compile, dbt build on an ephemeral DuckDB, DAG-import check) live in a
+# separate `ci.yml` that runs on PRs and must be green before merge — added
+# later. By the time a change reaches this workflow it is already on main.
+#
+# The deploy transport is intentionally abstracted behind scripts/sync_to_airflow.sh
+# and selected by the `DEPLOY_TARGET` repo variable (none | ssh | managed). The
+# default, `none`, is a dry run, so this workflow is safe to run in any fork
+# without secrets. Per-target trade-offs: docs/cicd-decisions.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dags/**'
+      - 'dbt/**'
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: 'Sync both dags/ and dbt/ regardless of the diff'
+        type: boolean
+        default: false
+
+concurrency:
+  # One deploy to a given environment at a time; never cancel an in-flight
+  # deploy (a half-applied rsync is worse than a queued one).
+  group: sync-airflow-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      dags: ${{ steps.filter.outputs.dags }}
+      dbt: ${{ steps.filter.outputs.dbt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            dags:
+              - 'dags/**'
+            dbt:
+              - 'dbt/**'
+
+  sync:
+    needs: detect-changes
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      needs.detect-changes.outputs.dags == 'true' ||
+      needs.detect-changes.outputs.dbt == 'true'
+    runs-on: ubuntu-latest
+    # Gate behind a GitHub Environment: protected secrets + optional required
+    # reviewers, so a deploy can require manual approval.
+    environment: airflow
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync changed directories to Airflow
+        run: ./scripts/sync_to_airflow.sh
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'none' }}
+          # Which dirs to push. workflow_dispatch.force_all overrides the diff.
+          SYNC_DAGS: ${{ needs.detect-changes.outputs.dags }}
+          SYNC_DBT: ${{ needs.detect-changes.outputs.dbt }}
+          FORCE_ALL: ${{ github.event.inputs.force_all || 'false' }}
+          # --- SSH transport (used only when DEPLOY_TARGET=ssh) ---
+          SSH_HOST: ${{ secrets.AIRFLOW_SSH_HOST }}
+          SSH_USER: ${{ secrets.AIRFLOW_SSH_USER }}
+          SSH_KEY: ${{ secrets.AIRFLOW_SSH_KEY }}
+          REMOTE_PATH: ${{ vars.AIRFLOW_REMOTE_PATH }}

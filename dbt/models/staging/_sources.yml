@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: fakestore
+    description: >
+      Raw bronze landing tables loaded from JSONL by scripts/load_raw.py. One
+      opaque JSON column per record plus audit columns. Not for direct
+      consumption — always read through the staging models.
+    schema: raw
+    tables:
+      - name: products
+        description: Raw product catalog records.
+      - name: carts
+        description: Raw cart records (each contains a nested products array).
+      - name: users
+        description: Raw user records (nested name, address, geolocation).

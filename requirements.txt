@@ -1,0 +1,10 @@
+# Airflow worker environment (bronze ingestion only)
+apache-airflow==2.9.3
+requests==2.32.3
+
+# dbt runs in an isolated venv (see docker-compose.yml) to avoid dependency
+# conflicts with Airflow. Pinned there:
+#   dbt-duckdb==1.9.4
+#   duckdb==1.1.3      (also used by the raw-load script, which runs in the dbt
+#                       venv so a single DuckDB version touches the warehouse
+#                       file and loads the JSONL bronze via native read_json)

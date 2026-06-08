@@ -1,0 +1,142 @@
+version: 2
+
+models:
+  - name: stg_fakestore__products
+    description: >
+      Cleaned, typed product catalog. Grain: one row per product per ingestion
+      date (product_id + logical_date).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: product_id
+        description: Source product identifier.
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: title
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: price
+        description: Unit price in source currency.
+        data_type: double
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: category
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: description
+        data_type: varchar
+      - name: image_url
+        data_type: varchar
+      - name: rating_rate
+        data_type: double
+      - name: rating_count
+        data_type: integer
+      - name: ingested_at
+        data_type: timestamp
+      - name: logical_date
+        description: Ingestion-date partition key.
+        data_type: varchar
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [product_id, logical_date]
+
+  - name: stg_fakestore__cart_items
+    description: >
+      Cart line items, exploded from the nested products array. Grain: one row
+      per (cart_id, product_id, logical_date).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: cart_id
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: user_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_fakestore__users')
+              field: user_id
+      - name: order_date
+        description: When the order was placed (from the source, not ingestion).
+        data_type: timestamp
+      - name: product_id
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_fakestore__products')
+              field: product_id
+      - name: quantity
+        data_type: integer
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              inclusive: false
+      - name: ingested_at
+        data_type: timestamp
+      - name: logical_date
+        data_type: varchar
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cart_id, product_id, logical_date]
+
+  - name: stg_fakestore__users
+    description: >
+      Cleaned users with flattened name/address/geo. Grain: one row per user
+      per ingestion date (user_id + logical_date).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: user_id
+        data_type: integer
+        data_tests:
+          - not_null
+      - name: email
+        data_type: varchar
+        data_tests:
+          - not_null
+      - name: username
+        data_type: varchar
+      - name: first_name
+        data_type: varchar
+      - name: last_name
+        data_type: varchar
+      - name: phone
+        data_type: varchar
+      - name: address_city
+        data_type: varchar
+      - name: address_street
+        data_type: varchar
+      - name: address_number
+        data_type: integer
+      - name: address_zipcode
+        data_type: varchar
+      - name: geo_lat
+        data_type: varchar
+      - name: geo_long
+        data_type: varchar
+      - name: ingested_at
+        data_type: timestamp
+      - name: logical_date
+        data_type: varchar
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [user_id, logical_date]

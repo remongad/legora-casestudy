@@ -1,0 +1,11 @@
+# DuckDB stands in for Snowflake locally: identical dbt SQL, zero credentials.
+# In production this file points at Snowflake (account/warehouse/role) and the
+# models are unchanged.
+legora:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: /opt/airflow/data/processed/warehouse.duckdb
+      schema: main
+      threads: 4
